@@ -1,0 +1,41 @@
+graph TD
+    %% Định nghĩa Style
+    classDef client fill:#f9f,stroke:#333,stroke-width:2px;
+    classDef gateway fill:#61dafb,stroke:#333,stroke-width:2px;
+    classDef core fill:#d63230,stroke:#333,stroke-width:2px,color:white;
+    classDef infra fill:#f39c12,stroke:#333,stroke-width:2px;
+
+    subgraph Client_Side [Client Layer]
+        MobileApp["📱 Mobile App / Next.js"]:::client
+    end
+
+    subgraph Infrastructure [Backbone Infrastructure]
+        Kafka{"Apache Kafka"}:::infra
+        Redis[("Redis Cache/Lock")]:::infra
+        Postgres[("PostgreSQL DB")]:::infra
+    end
+
+    subgraph Backend_Services [Microservices Cluster]
+        %% SỬA LỖI TẠI ĐÂY: Thêm dấu ngoặc kép "" và dùng <br/>
+        Gateway["🅱️ Module B: Payment Gateway<br/>(Node.js/NestJS)"]:::gateway
+        Core["🅰️ Module A: Core Banking<br/>(Java/Spring Boot)"]:::core
+    end
+
+    %% Luồng đi
+    MobileApp -- "1. Payment Request (HTTP/WS)" --> Gateway
+    
+    Gateway -- "2. Check Idempotency/Rate Limit" --> Redis
+    Gateway -- "3. Publish Event: PAYMENT_INIT" --> Kafka
+    
+    Kafka -- "4. Consume Event" --> Core
+    
+    Core -- "5. Process Transaction (ACID)" --> Postgres
+    Core -- "6. Update Balance" --> Redis
+    
+    Core -- "7. Publish Event: PAYMENT_DONE" --> Kafka
+    
+    Kafka -- "8. Consume Result" --> Gateway
+    Gateway -- "9. Push Notification (WebSocket)" --> MobileApp
+
+    %% Link chú thích
+    linkStyle 0,1,2,3,4,5,6,7,8 stroke-width:2px,fill:none,stroke:green;

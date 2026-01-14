@@ -1,0 +1,39 @@
+
+
+root = true
+
+# ==============================================
+# 1. (GLOBAL DEFAULTS)
+# ==============================================
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# ==============================================
+# 2. JAVA SPECIFIC
+# ==============================================
+[*.java]
+indent_size = 4
+
+# ==============================================
+# 3. WEB & CONFIG FILES
+# ==============================================
+[*.{js,jsx,ts,tsx,vue,json,css,scss,less,yml,yaml,html,xml}]
+indent_size = 2
+
+# ==============================================
+# 4. MARKDOWN (Tài liệu)
+# ==============================================
+[*.md]
+trim_trailing_whitespace = false
+
+# ==============================================
+# 5. SHELL SCRIPTS (Docker/Linux scripts)
+# ==============================================
+[*.{sh,zsh}]
+end_of_line = lf
+indent_size = 2

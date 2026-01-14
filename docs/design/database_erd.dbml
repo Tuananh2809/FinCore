@@ -1,0 +1,92 @@
+// ==========================================
+// FinCore - Database Schema (Physical Model)
+// ==========================================
+
+Project FinCore {
+  database_type: 'PostgreSQL'
+  Note: 'High Performance Fintech Core Banking System'
+}
+
+// --- 1. Identity & Access ---
+Table users {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  username varchar(50) [unique, not null]
+  email varchar(100) [unique, not null]
+  password_hash varchar(255) [not null]
+  full_name varchar(100)
+  status varchar(20) [default: 'ACTIVE', note: 'ACTIVE, BANNED, LOCKED']
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz
+}
+
+// --- 2. Core Ledger (Accounting) ---
+Table accounts {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  user_id uuid [ref: > users.id]
+  currency varchar(3) [default: 'VND']
+  balance decimal(19,4) [default: 0, note: 'Must be >= 0']
+  version int [default: 1, note: 'Optimistic Locking']
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz
+  
+  // Index để query số dư nhanh
+  Indexes {
+    user_id
+  }
+}
+
+Table transactions {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  amount decimal(19,4) [not null]
+  currency varchar(3) [default: 'VND']
+  description text
+  status varchar(20) [default: 'PENDING', note: 'PENDING, COMPLETED, FAILED']
+  reference_id varchar(100) [note: 'External Ref ID']
+  created_at timestamptz [default: `now()`]
+}
+
+Table postings {
+  id uuid [pk, default: `uuid_generate_v4()`]
+  transaction_id uuid [ref: > transactions.id]
+  account_id uuid [ref: > accounts.id]
+  amount decimal(19,4) [not null]
+  direction varchar(10) [note: 'DEBIT or CREDIT']
+  created_at timestamptz [default: `now()`]
+
+  Indexes {
+    transaction_id
+    account_id
+  }
+}
+
+// --- 3. Reliability & Security ---
+Table idempotency_keys {
+  key varchar(255) [pk]
+  user_id uuid [ref: > users.id]
+  request_payload jsonb
+  response_payload jsonb
+  created_at timestamptz [default: `now()`]
+  locked_at timestamptz
+}
+
+Table audit_logs {
+  id uuid [pk]
+  action varchar(50)
+  entity_name varchar(50)
+  entity_id uuid
+  actor_id uuid
+  old_values jsonb
+  new_values jsonb
+  ip_address varchar(45)
+  created_at timestamptz [default: `now()`]
+}
+
+Table payment_requests {
+  id uuid [pk]
+  order_id varchar(100) [unique]
+  amount decimal(19,4)
+  status varchar(20)
+  qr_code_url text
+  expires_at timestamptz
+  created_at timestamptz
+}

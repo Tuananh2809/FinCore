@@ -1,0 +1,146 @@
+openapi: 3.0.3
+info:
+  title: FinCore API
+  description: Core Banking Engine API Specification.
+  version: 1.0.0
+  contact:
+    name: Nguyen Tuan Anh
+    email: tuananh@fincore.io
+    url: https://github.com/Tuananh2809/FinCore.git
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Development Server
+
+# ==============================================================================
+# SECURITY SCHEMES
+# ==============================================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # 1. Transfer Request Payload
+    TransferRequest:
+      type: object
+      required:
+        - receiver_id
+        - amount
+      properties:
+        receiver_id:
+          type: string
+          format: uuid
+          example: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+        amount:
+          type: number
+          format: double
+          minimum: 1000
+          example: 50000.00
+          description: Amount must be positive and strictly validated.
+        message:
+          type: string
+          maxLength: 255
+          example: "Payment for dinner"
+
+    # 2. Transfer Response
+    TransferResponse:
+      type: object
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, COMPLETED, FAILED]
+          example: "PENDING"
+        timestamp:
+          type: string
+          format: date-time
+
+    # 3. Standard Error Response (RFC 7807 Problem Details)
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "Bad Request"
+        message:
+          type: string
+          example: "Insufficient balance"
+        path:
+          type: string
+          example: "/transfers"
+
+security:
+  - BearerAuth: []
+
+# ==============================================================================
+# API PATHS
+# ==============================================================================
+paths:
+  /transfers:
+    post:
+      summary: Execute a fund transfer
+      description: |
+        Initiates a P2P transfer between wallets. 
+        Requires **Idempotency-Key** header to prevent double-spending.
+      tags:
+        - Transactions
+      
+      # Headers bắt buộc
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema:
+            type: string
+            format: uuid
+          required: true
+          description: Unique key to guarantee exactly-once processing.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+
+      responses:
+        '202':
+          description: Request Accepted (Processing Asynchronously via Kafka)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        
+        '400':
+          description: Validation Error (e.g. Negative amount)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        
+        '401':
+          description: Unauthorized (Invalid JWT)
+
+        '409':
+          description: Conflict (Idempotency Key reused with different payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+        '422':
+          description: Business Logic Error (Insufficient Funds)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
